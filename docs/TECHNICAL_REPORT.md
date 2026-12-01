@@ -1,0 +1,150 @@
+# HCloudPolicyDesk — Technical Report
+
+*Multi-agent business process automation with self-hosted LLMs (HCloud Innovation)*
+
+## 1. Problem and goal
+
+HCloud Innovation receives hundreds of internal requests a week across HR, Finance and IT. Staff read
+each one, find the policy, decide who owns it, and reply. HCloudPolicyDesk automates that **first pass**: it routes
+the request, retrieves the relevant policy, checks the request against it and drafts a recommendation. A
+human still makes the final approval. The core requirement is that **agents never invent a limit**: every
+number must come from the policy documents.
+
+## 2. Architecture
+
+| Layer | Choice | Where it runs |
+|---|---|---|
+| UI | Streamlit (`app/streamlit_app.py`) | App server / dev machine |
+| Orchestration | LangGraph `StateGraph`, `MemorySaver` checkpointer, `interrupt` for clarification | App server |
+| Agents | Supervisor + HR / Finance / IT specialists (`agents/specialist.py`) | App server |
+| Retrieval | ChromaDB (cosine), one collection, metadata `department`, `source`, `section` | App server |
+| Models | Ollama: `llama3.2:1b` (generation), `nomic-embed-text` (embeddings) | Amazon EC2 t3.large, Ubuntu 24.04 |
+| Documents | 4 policy PDFs, loaded from S3 (`HCLOUDPOLICYDESK_POLICIES_S3_URI`) or a local folder | Amazon S3 |
+
+**Shared state** (`schemas.GraphState`): `user_request`, `category`, `routing`, `assigned_agent`,
+`retrieved_docs`, `agent_findings`, `missing_info`, `needs_human_review`, `review_reasons`,
+`clarification_question`, `clarification_rounds`, `final_report`, `errors`, `trace`. This covers every field
+the brief suggests, plus diagnostics.
+
+**Graph:** `intake → supervisor → {hr_agent | finance_agent | it_agent | clarify}`;
+`finance_agent → hr_crosscheck` when a travel request depends on eligibility (contractor, on leave, intern…);
+all specialists → `consolidate`; `consolidate → clarify` when required details are missing and rounds remain;
+`clarify → supervisor` after the employee answers.
+
+## 3. Key design decisions
+
+1. **Deterministic numbers, generative language.** A 1B-parameter model is unreliable at arithmetic and
+   tends to "remember" plausible limits. Limits are therefore *extracted from the retrieved chunks* by
+   `policy_facts.py`, each with its source sentence. `tools.py` then does the arithmetic (per-night rate,
+   per-day meals, approval level, receipt threshold). The LLM is told to repeat these verified conclusions,
+   not recompute them. If a limit isn't in the retrieved text, the calculator reports it as missing; it
+   never substitutes a value.
+2. **Grounding guard.** After generation, every number in the answer is checked against the evidence
+   (retrieved text, the request, and computed values). Any unsupported number causes the LLM answer to be
+   replaced by an extractive answer built from policy sentences, and the event is recorded in the report.
+   A test (`test_invented_limit_is_rejected`) proves this with a model that invents "350 dollars per night".
+3. **Graceful degradation.** Timeouts, unreachable Ollama and invalid JSON trigger one retry, then the
+   extractive answer. The workflow never stalls on the model. The same deterministic path powers the
+   `offline` backend, so the whole system can be tested in CI without a model server.
+4. **Routing ensemble with validation.** The LLM label is validated against the fixed list
+   (`Department.parse`). It is combined with a transparent keyword router: vague requests go to
+   clarification; when keywords are confident they win on disagreement; otherwise the LLM decides. Every
+   decision records its rule (shown in the UI and the audit log).
+5. **Section-aware chunking.** The policies are short and organised by headings, so we split on headings
+   first and apply the 900-character / 150-overlap splitter only to long sections. Each chunk carries a
+   `"<Document> - <Section>"` header, which improves retrieval and gives readable citations. We also
+   repaired pypdf artefacts (hard-wrapped lines, `\x7f` bullets).
+6. **Hybrid retrieval.** Vector similarity (department-filtered) is re-ranked with lexical overlap and
+   domain synonyms (e.g. *mileage → kilometer*, *car → vehicle*). Exact policy terms surface even when
+   embedding similarity is noisy. nomic's `search_document:` / `search_query:` prefixes are applied.
+7. **Human-in-the-loop by design.** The system never approves anything. Status is *Pending review* for
+   normal outcomes and *Flagged for human review* when the policy can't answer, a sensitive or out-of-scope
+   topic is detected (`config/escalation.yaml`, editable without code), an approval is requested, details
+   are still missing after clarification, or an error occurred.
+8. **Real clarification loop.** `clarify` uses LangGraph `interrupt`. The run pauses with its state
+   checkpointed and resumes with `Command(resume=answer)`. Rounds are capped by
+   `max_clarification_rounds` (default 1), so the loop cannot run forever.
+
+## 4. Error handling
+
+| Failure | Handling |
+|---|---|
+| Invalid category from the LLM | Rejected by `Department.parse`; keyword router decides, or clarification |
+| Empty retrieval | Finding marked not covered → human review with reason "Empty retrieval result" |
+| Model timeout / unreachable / bad JSON | Retry once → extractive grounded answer; note in report |
+| Model invents a number | Grounding guard replaces the answer; note in report |
+| Exception in any node | Caught by the node wrapper → `errors` + human review; never a crash |
+| Empty / oversized input | Rejected at `intake` / truncated to 2,000 characters |
+
+## 5. Evaluation
+
+Run with `hcloudpolicydesk eval --dataset test_set|holdout_set` or from the app's **Evaluation** tab. Metrics:
+
+* **Routing accuracy**: the Supervisor's first routing decision vs the expected department
+  (`unclear` for the vague request).
+* **Retrieval quality**: whether the retrieved chunks contain the fact that answers the request.
+* **Answer correctness**: whether the final answer contains the expected facts (e.g. "15", "0.61").
+* **Outcome**: answer vs clarification vs human review, as expected.
+* **Latency**: median and p95 for the full request.
+
+### Results: deterministic offline backend (measured)
+
+| Dataset | Routing | Retrieval has answer | Answer correct | Correct outcome | Median latency |
+|---|---|---|---|---|---|
+| Brief's test set (15) | 100% | 100% | 100% | 100% | 0.01 s |
+| Held-out rewordings (15), **before** fixes | 86.7% | 84.6% | 61.5% | 73.3% | 0.01 s |
+| Held-out rewordings (15), after fixes | 100% | 100% | 100% | 100% | 0.01 s |
+
+**Honesty note.** The keyword router and synonyms were developed against the brief's test set, so 100% there
+is expected. We therefore wrote a second set of 15 reworded requests that the system had not seen. The first run
+exposed real gaps ("work from home", "remote access", unknown product names, "hotel in Vancouver was $480",
+treating "sign off on" as an approval request). We fixed those with general rules rather than
+case-specific ones. After that one round of fixes, the held-out set is no longer truly unseen. The next evaluation
+should use a fresh sample of real employee requests.
+
+### Results: Ollama, llama3.2:1b on EC2 t3.large (to be measured on the deployed stack)
+
+Run `make eval` against the EC2 instance and paste the summaries from `data/eval/results/*_ollama.md` here.
+
+| Dataset | Routing | Retrieval has answer | Answer correct | Correct outcome | Median latency | p95 latency |
+|---|---|---|---|---|---|---|
+| Test set | | | | | | |
+| Held-out set | | | | | | |
+
+What to expect: routing and outcome handling are protected by the ensemble and escalation rules, and numbers
+are protected by the grounding guard, so these should stay close to the offline results. The LLM mainly
+changes the wording of answers, and the share of answers that fall back to the extractive form (visible in each
+report's breakdown). Latency will be dominated by CPU generation: one classification call plus one specialist
+call per request, and a second specialist call when the HR cross-check runs.
+
+## 6. Limitations
+
+* **Keyword vocabulary** needs maintenance as policies grow. An unseen phrasing with no keyword hits relies on
+  the 1B model (or goes to clarification in offline mode).
+* **Rule extraction patterns** (`policy_facts.PATTERNS`) are written for the current policy wording. A
+  reworded policy needs updated patterns. When a pattern fails, the system reports the limit as missing
+  rather than guessing, which is the safe direction.
+* **Trip-length assumption:** "a two-day trip" is treated as 2 nights (matching the brief's expected answer).
+  The report states the assumption explicitly.
+* **Coverage check** for "the policy doesn't answer this" is lexical overlap plus escalation rules. It can be
+  fooled by a request that shares words with a policy but asks something else.
+* **Single process state**: `MemorySaver` keeps paused conversations in memory. A multi-user deployment
+  should use a persistent checkpointer (e.g. SQLite or Postgres) and put authentication in front of the app.
+* **CPU inference is slow**; a GPU instance (e.g. g5.xlarge) with a larger model would improve answer quality
+  and latency.
+
+## 7. Security
+
+* Port 11434 is restricted to the developer IP (Ollama has no authentication); SSH is restricted the same way.
+* The S3 bucket is private, encrypted (SSE-S3), versioned, with public access blocked. EBS is encrypted and
+  IMDSv2 is enforced.
+* Data stays inside the AWS account. Requests and recommendations are written to an append-only JSONL audit log
+  (`logs/audit.jsonl`).
+* Inputs are length-limited, and the model is instructed to use only the provided excerpts.
+
+## 8. Screenshots
+
+AWS: EC2 instance, security group rules, and `infra/verify_ollama.sh` output (successful model call). Add these
+from your AWS console.
+
+Application: `docs/screenshots/1_hr.png` … `5_escalation.png` (the five demo scenarios).

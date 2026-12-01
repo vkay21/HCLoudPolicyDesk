@@ -1,0 +1,28 @@
+# Escalation rules: requests matching these are always flagged for a human,
+# regardless of what the model says. Customers edit this file, not the code.
+#
+# match: any of the listed phrases (case-insensitive, substring match)
+
+sensitive_topics:
+  - name: Employee relations / complaints
+    department: HR
+    reason: Formal complaints and workplace conduct issues must be handled by an HR representative.
+    match: [complaint, grievance, harass, discriminat, unfair, bully, retaliat, hostile, misconduct, whistleblow]
+  - name: Legal
+    department: HR
+    reason: Legal matters are outside the scope of automated policy guidance.
+    match: [lawsuit, lawyer, legal action, sue , attorney]
+
+out_of_scope_topics:
+  - name: Procurement / capital purchases
+    department: Finance
+    reason: No procurement policy is in the knowledge base; purchases of equipment need a human approver.
+    match: [purchase of, procure, procurement, servers, purchase order, vendor contract, capital expense]
+  - name: Compensation
+    department: HR
+    reason: No compensation policy is in the knowledge base.
+    match: [salary, raise, promotion, bonus, pay increase]
+
+# The system never grants approvals itself. Requests asking it to approve are
+# answered with guidance but always routed to a human approver.
+approval_phrases: [can you approve, please approve, approve my]

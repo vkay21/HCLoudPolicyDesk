@@ -1,0 +1,31 @@
+# Local all-in-one stack (laptop / single server): Ollama + HCloudPolicyDesk UI.
+# For the AWS setup, run only the `app` service and point HCLOUDPOLICYDESK_OLLAMA_BASE_URL at EC2.
+services:
+  ollama:
+    image: ollama/ollama:latest
+    volumes: [ollama:/root/.ollama]
+    # Not published to the host on purpose: only the app container can reach the model.
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      retries: 30
+
+  model-init:
+    image: ollama/ollama:latest
+    depends_on: { ollama: { condition: service_healthy } }
+    environment: { OLLAMA_HOST: "ollama:11434" }
+    entrypoint: ["sh", "-c", "ollama pull llama3.2:1b && ollama pull nomic-embed-text"]
+
+  app:
+    build: .
+    depends_on: { model-init: { condition: service_completed_successfully } }
+    environment:
+      HCLOUDPOLICYDESK_BACKEND: ollama
+      HCLOUDPOLICYDESK_OLLAMA_BASE_URL: http://ollama:11434
+    ports: ["8501:8501"]
+    volumes: [chroma:/app/.chroma, logs:/app/logs]
+
+volumes:
+  ollama: {}
+  chroma: {}
+  logs: {}

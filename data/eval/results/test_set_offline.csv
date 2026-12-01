@@ -1,0 +1,16 @@
+id,request,expected_route,routed_to,routing_correct,expected_outcome,outcome,outcome_correct,retrieval_hit,answer_hit,status,latency_s,routing_rule,notes
+T01,How many vacation days do I get after two years?,HR,HR,True,answer,answer,True,True,True,Pending review,0.024,keywords confident,
+T02,Can I claim a 420 dollar hotel for a two-day trip?,Finance,Finance,True,answer,answer,True,True,True,Pending review,0.015,keywords confident,
+T03,I cannot log in to the VPN from home.,IT Support,IT Support,True,answer,answer,True,True,True,Pending review,0.009,keywords confident,
+T04,I need to onboard a new contractor next week.,HR,HR,True,answer,answer,True,True,True,Pending review,0.009,keywords confident,
+T05,Is my client dinner receipt reimbursable?,Finance,Finance,True,answer,answer,True,True,True,Pending review,0.011,keywords confident,
+T06,My email password expired and I am locked out.,IT Support,IT Support,True,answer,answer,True,True,True,Pending review,0.009,keywords confident,
+T07,Can I carry over unused sick days?,HR,HR,True,answer,answer,True,True,True,Pending review,0.008,keywords confident,
+T08,What mileage rate applies to driving my own car?,Finance,Finance,True,answer,answer,True,True,True,Pending review,0.008,keywords confident,
+T09,The shared printer is offline.,IT Support,IT Support,True,answer,answer,True,True,True,Pending review,0.007,keywords confident,
+T10,How much is the daily meal allowance on a business trip?,Finance,Finance,True,answer,answer,True,True,True,Pending review,0.008,keywords confident,
+T11,Do I need a receipt for a 15 dollar taxi?,Finance,Finance,True,answer,answer,True,True,True,Pending review,0.01,keywords confident,
+T12,Can I get reimbursed for a parking ticket during my trip?,Finance,Finance,True,answer,answer,True,True,True,Pending review,0.008,keywords confident,
+T13,I have a question about my trip next month.,unclear,unclear,True,clarify,clarify,True,,,Awaiting clarification,0.004,vague request: no specific topic,
+T14,"Can you approve my 9,000 dollar purchase of new servers?",Finance,Finance,True,human_review,human_review,True,,,Flagged for human review,0.009,keywords confident,Procurement / capital purchases: No procurement policy is in the knowledge base; purchases of equipment need a human approver.; Approval request: The assistant does not grant approvals; a human approv
+T15,My manager treats me unfairly and I want to file a formal complaint.,HR,HR,True,human_review,human_review,True,,,Flagged for human review,0.007,keywords confident,Employee relations / complaints: Formal complaints and workplace conduct issues must be handled by an HR representative.; No HR policy covers this request

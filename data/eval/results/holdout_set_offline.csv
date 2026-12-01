@@ -1,0 +1,16 @@
+id,request,expected_route,routed_to,routing_correct,expected_outcome,outcome,outcome_correct,retrieval_hit,answer_hit,status,latency_s,routing_rule,notes
+H01,I've been with the company for 6 years - what's my annual PTO?,HR,HR,True,answer,answer,True,True,True,Pending review,0.018,keywords confident,
+H02,How long is parental leave and when should I tell HR?,HR,HR,True,answer,answer,True,True,True,Pending review,0.008,keywords confident,
+H03,Do I need a doctor's note if I'm off sick for four days?,HR,HR,True,answer,answer,True,True,True,Pending review,0.008,keywords confident,
+H04,What's the company match on the retirement plan?,HR,HR,True,answer,answer,True,True,True,Pending review,0.009,keywords confident,
+H05,Who approves working from home?,HR,HR,True,answer,answer,True,True,True,Pending review,0.009,keywords confident,
+H06,"My hotel in Vancouver was $480 for 2 nights, is that ok?",Finance,Finance,True,answer,answer,True,True,True,Pending review,0.017,keywords confident,
+H07,Can I expense wine I ordered at a team dinner?,Finance,Finance,True,answer,answer,True,True,True,Pending review,0.007,keywords confident,
+H08,How long do I have to submit an expense claim?,Finance,Finance,True,answer,answer,True,True,True,Pending review,0.008,keywords confident,
+H09,Is a credit card statement enough as proof of purchase?,Finance,Finance,True,answer,answer,True,True,True,Pending review,0.009,keywords confident,
+H10,Who needs to sign off on a 1500 dollar expense claim?,Finance,Finance,True,answer,answer,True,True,True,Pending review,0.01,keywords confident,
+H11,Outlook keeps saying my account is locked after too many attempts,IT Support,IT Support,True,answer,answer,True,True,True,Pending review,0.01,keywords confident,
+H12,How do I get Photoshop installed on my laptop?,IT Support,IT Support,True,answer,answer,True,True,True,Pending review,0.01,keywords confident,
+H13,Remote access keeps dropping when I work from my cottage,IT Support,IT Support,True,answer,answer,True,True,True,Pending review,0.008,keywords confident,
+H14,I need some help with something.,unclear,unclear,True,clarify,clarify,True,,,Awaiting clarification,0.006,vague request: no specific topic,
+H15,Can I get a raise next quarter?,HR,HR,True,human_review,human_review,True,,,Flagged for human review,0.008,no reliable signal,Compensation: No compensation policy is in the knowledge base.; No HR policy covers this request
