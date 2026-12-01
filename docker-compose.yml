@@ -1,10 +1,9 @@
 # Local all-in-one stack (laptop / single server): Ollama + HCloudPolicyDesk UI.
-# For the AWS setup, run only the `app` service and point HCLOUDPOLICYDESK_OLLAMA_BASE_URL at EC2.
 services:
   ollama:
     image: ollama/ollama:latest
     volumes: [ollama:/root/.ollama]
-    # Not published to the host on purpose: only the app container can reach the model.
+   
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 10s
