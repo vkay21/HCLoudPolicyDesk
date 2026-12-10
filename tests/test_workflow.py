@@ -29,7 +29,7 @@ def test_hr_question(desk):
 
 def test_expense_reimbursement_with_clarification(desk):
     o = desk.submit("Can my travel claim be reimbursed: 420 dollars hotel, 110 dollars meals, 85 dollars transport?")
-    assert o.awaiting_clarification and "number of hotel nights" in o.question
+    assert o.awaiting_clarification and "how many nights you stayed" in o.question
     o = desk.reply(o.thread_id, "It was a 2-day trip, 2 nights in a standard location.")
     assert o.status == "Pending review"
     items = {li["item"]: li for li in o.report["line_items"]}
@@ -113,3 +113,20 @@ def test_model_failure_falls_back(settings, retriever, fake_llm_cls, err):
     assert o.state["category"] == "HR" and o.status == "Pending review"
     assert "5 unused sick days" in o.report["summary"]
     assert o.state["routing"]["llm_error"]
+
+
+@pytest.mark.parametrize("bad_answer", ["No", "I like turtles and sunny weather on weekends very much."])
+def test_useless_model_answer_is_replaced(settings, retriever, fake_llm_cls, bad_answer):
+    llm = fake_llm_cls(classify="IT Support", answer={"answer": bad_answer, "applied_rules": [], "covered": True})
+    o = desk_with(settings, retriever, llm).submit("I cannot log in to the VPN from home.")
+    assert "Restart the VPN client" in o.report["summary"]
+    assert any("Quality check" in b for b in o.report["breakdown"])
+
+
+def test_good_it_answer_keeps_official_steps(settings, retriever, fake_llm_cls):
+    llm = fake_llm_cls(classify="IT Support", answer={
+        "answer": "Open the VPN client, sign in with your company credentials and approve the multi-factor prompt.",
+        "applied_rules": [], "covered": True})
+    o = desk_with(settings, retriever, llm).submit("I cannot log in to the VPN from home.")
+    assert o.report["summary"].startswith("Open the VPN client")
+    assert "Restart the VPN client" in o.report["summary"]

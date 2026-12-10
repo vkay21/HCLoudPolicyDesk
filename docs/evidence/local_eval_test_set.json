@@ -1,0 +1,12 @@
+{
+  "cases": 15,
+  "routing_accuracy_pct": 100.0,
+  "retrieval_hit_pct": 100.0,
+  "answer_correct_pct": 33.3,
+  "outcome_correct_pct": 100.0,
+  "latency_median_s": 1.895,
+  "latency_p95_s": 4.979,
+  "dataset": "test_set",
+  "backend": "ollama",
+  "model": "llama3.2:1b"
+}

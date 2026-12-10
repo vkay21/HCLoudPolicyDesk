@@ -1,0 +1,72 @@
+### How many vacation days do I get after two years?
+{
+  "status": "Pending review",
+  "department": "HR",
+  "routing_rule": "keywords confident + LLM agrees",
+  "question": null,
+  "summary": "false",
+  "recommendation": "Send the HR policy guidance above to the employee.",
+  "references": [
+    "HR_Policy.pdf \u203a Vacation leave",
+    "HR_Policy.pdf \u203a Sick leave",
+    "HR_Policy.pdf \u203a Onboarding new staff and contractors",
+    "HR_Policy.pdf \u203a Parental leave"
+  ],
+  "notes": [],
+  "seconds": 13.1
+}
+### Can I claim a 420 dollar hotel for a two-day trip?
+{
+  "status": "Pending review",
+  "department": "Finance",
+  "routing_rule": "keywords confident; overrode LLM (unclear)",
+  "question": null,
+  "summary": "false",
+  "recommendation": "Approve the lines within policy. Hotel exceeds the policy limit and needs director approval with a written justification.",
+  "references": [
+    "Travel_Policy.pdf \u203a Accommodation",
+    "Expense_Policy.pdf \u203a Approval limits"
+  ],
+  "notes": [],
+  "seconds": 6.8
+}
+### I cannot log in to the VPN from home.
+{
+  "status": "Pending review",
+  "department": "IT Support",
+  "routing_rule": "keywords confident + LLM agrees",
+  "question": null,
+  "summary": "No",
+  "recommendation": "Send the troubleshooting steps to the employee; if unresolved, open an IT help desk ticket.",
+  "references": [
+    "IT_Support_Guide.pdf \u203a VPN and remote access"
+  ],
+  "notes": [],
+  "seconds": 1.6
+}
+### I have a question about my trip next month.
+{
+  "status": "Awaiting clarification",
+  "department": "unclear",
+  "routing_rule": "vague request: no specific topic",
+  "question": "What would you like to know about it? For example: whether a specific expense is reimbursable (please include amounts and the number of days/nights), meal or hotel limits, or trip approval.",
+  "summary": null,
+  "recommendation": null,
+  "references": null,
+  "notes": [],
+  "seconds": 0.0
+}
+### Can you approve my 9,000 dollar purchase of new servers?
+{
+  "status": "Flagged for human review",
+  "department": "Finance",
+  "routing_rule": "keywords confident; overrode LLM (unclear)",
+  "question": null,
+  "summary": "false",
+  "recommendation": "Escalate to the Finance team for human review. Policy guidance above can support the reviewer.",
+  "references": [
+    "Expense_Policy.pdf \u203a Approval limits"
+  ],
+  "notes": [],
+  "seconds": 5.1
+}

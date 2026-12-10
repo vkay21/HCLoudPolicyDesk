@@ -52,6 +52,21 @@ NODE_LABELS = {
 AGENT_NODE = {"HR": "hr_agent", "Finance": "finance_agent", "IT Support": "it_agent"}
 
 
+# How to ask for each missing detail in plain language.
+MISSING_PHRASES = {
+    "number of hotel nights": "how many nights you stayed",
+    "number of travel days": "how many days the trip lasted",
+    "number of attendees at the client meal": "how many people attended the meal",
+    "years of service": "how many years you've worked at HCloud",
+}
+
+
+def friendly_question(missing: list[str]) -> str:
+    parts = [MISSING_PHRASES.get(m, m) for m in missing]
+    ask = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    return f"Happy to check that for you. Could you tell me {ask}?"
+
+
 def needs_hr_crosscheck(request: str) -> bool:
     return bool(CROSSCHECK_TRAVEL.search(request) and CROSSCHECK_ELIGIBILITY.search(request))
 
@@ -154,9 +169,7 @@ class Workflow:
         missing = list(dict.fromkeys(m for f in findings for m in f.missing_info))
         can_ask = rounds < self.settings.max_clarification_rounds
         if missing and can_ask and not reasons:
-            return {"missing_info": missing,
-                    "clarification_question": "To check this against policy I need: " + "; ".join(missing) +
-                                              ". Could you provide " + ("it" if len(missing) == 1 else "these") + "?"}
+            return {"missing_info": missing, "clarification_question": friendly_question(missing)}
         if missing and not can_ask:
             reasons.append("Required details still missing: " + ", ".join(missing))
 

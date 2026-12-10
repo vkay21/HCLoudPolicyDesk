@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "backend": "ollama",
+  "url": "http://localhost:11434",
+  "models": [
+    "llama3.2:1b",
+    "nomic-embed-text"
+  ],
+  "missing": [],
+  "detail": "ready"
+}

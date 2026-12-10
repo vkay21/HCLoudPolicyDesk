@@ -1,0 +1,9 @@
+{
+  "chunks": 23,
+  "by_department": {
+    "Finance": 11,
+    "HR": 6,
+    "IT Support": 6
+  },
+  "collection": "hcloud_policies_ollama"
+}

@@ -163,5 +163,5 @@ def check_escalation(request: str, rules: dict) -> list[EscalationHit]:
                 hits.append(EscalationHit(kind, rule["name"], rule["reason"], rule.get("department")))
     if any(re.search(re.escape(p), low) for p in rules.get("approval_phrases", [])):
         hits.append(EscalationHit("approval", "Approval request",
-                                  "The assistant does not grant approvals; a human approver must decide."))
+                                  "I can't approve requests myself; an approver has to make that decision."))
     return hits

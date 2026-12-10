@@ -103,10 +103,17 @@ class SpecialistAgent:
                     [d.text for d in docs] + [request] + tool.notes + [li.note for li in tool.line_items],
                     extra_values=self._tool_values(tool),
                 )
+                issue = self._quality_issue(answer, docs)
                 if bad:
                     guard_notes.append(f"Grounding guard: model answer contained figures not in policy "
                                        f"({', '.join(f'{b:g}' for b in bad)}); replaced with extractive answer.")
                     answer, rules, used_fallback = extractive, [], True
+                elif issue:
+                    guard_notes.append(f"Quality check: model answer was {issue}; replaced with extractive answer.")
+                    answer, rules, used_fallback = extractive, [], True
+                elif self.department == "IT Support":
+                    # Procedures must be exact: always include the guide's own steps after the model's summary.
+                    answer = f"{answer}\n{extractive}"
             except LLMError as e:
                 guard_notes.append(f"Model unavailable ({e}); used extractive answer from policy text.")
                 used_fallback = True
@@ -126,9 +133,19 @@ class SpecialistAgent:
         else:
             msg = (f"The {self.department} policies do not cover this request. "
                    f"Closest sections checked: {related}.")
-            reason = f"No {self.department} policy covers this request"
+            reason = f"None of our {self.department} policies cover this request"
         return Finding(agent=self.name, answer=msg, sources=docs[:2], covered=False,
                        needs_human_review=True, review_reasons=[reason])
+
+    @staticmethod
+    def _quality_issue(answer: str, docs: list[SourceRef]) -> str | None:
+        """Reject answers that are useless even if they contain no invented numbers (e.g. just "No")."""
+        words = re.findall(r"[A-Za-z]+", answer)
+        if len(words) < 6:
+            return f"too short ({answer.strip()[:40]!r})"
+        if overlap_score(answer, " ".join(d.text for d in docs)) < 0.25:
+            return "not based on the policy text"
+        return None
 
     @staticmethod
     def _tool_values(tool: ToolResult) -> list[float]:

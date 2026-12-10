@@ -1,0 +1,16 @@
+id,request,expected_route,routed_to,routing_correct,expected_outcome,outcome,outcome_correct,retrieval_hit,answer_hit,status,latency_s,routing_rule,notes
+T01,How many vacation days do I get after two years?,HR,HR,True,answer,answer,True,True,True,Pending review,2.076,keywords confident + LLM agrees,
+T02,Can I claim a 420 dollar hotel for a two-day trip?,Finance,Finance,True,answer,answer,True,True,True,Pending review,6.087,keywords confident; overrode LLM (unclear),
+T03,I cannot log in to the VPN from home.,IT Support,IT Support,True,answer,answer,True,True,False,Pending review,1.518,keywords confident + LLM agrees,
+T04,I need to onboard a new contractor next week.,HR,HR,True,answer,answer,True,True,False,Pending review,2.367,keywords confident; overrode LLM (IT Support),
+T05,Is my client dinner receipt reimbursable?,Finance,Finance,True,answer,answer,True,True,False,Pending review,1.96,keywords confident; overrode LLM (unclear),
+T06,My email password expired and I am locked out.,IT Support,IT Support,True,answer,answer,True,True,False,Pending review,2.021,keywords confident + LLM agrees,
+T07,Can I carry over unused sick days?,HR,HR,True,answer,answer,True,True,False,Pending review,2.131,keywords confident + LLM agrees,
+T08,What mileage rate applies to driving my own car?,Finance,Finance,True,answer,answer,True,True,False,Pending review,2.924,keywords confident; overrode LLM (IT Support),
+T09,The shared printer is offline.,IT Support,IT Support,True,answer,answer,True,True,False,Pending review,1.919,keywords confident + LLM agrees,
+T10,How much is the daily meal allowance on a business trip?,Finance,Finance,True,answer,answer,True,True,False,Pending review,2.231,keywords confident; overrode LLM (unclear),
+T11,Do I need a receipt for a 15 dollar taxi?,Finance,Finance,True,answer,answer,True,True,True,Pending review,5.762,keywords confident; overrode LLM (unclear),
+T12,Can I get reimbursed for a parking ticket during my trip?,Finance,Finance,True,answer,answer,True,True,True,Pending review,2.174,keywords confident; overrode LLM (unclear),
+T13,I have a question about my trip next month.,unclear,unclear,True,clarify,clarify,True,,,Awaiting clarification,0.005,vague request: no specific topic,
+T14,"Can you approve my 9,000 dollar purchase of new servers?",Finance,Finance,True,human_review,human_review,True,,,Flagged for human review,5.255,keywords confident; overrode LLM (unclear),Procurement / capital purchases: No procurement policy is in the knowledge base; purchases of equipment need a human approver.; Approval request: The assistant does not grant approvals; a human approv
+T15,My manager treats me unfairly and I want to file a formal complaint.,HR,HR,True,human_review,human_review,True,,,Flagged for human review,0.685,keywords confident; overrode LLM (unclear),Employee relations / complaints: Formal complaints and workplace conduct issues must be handled by an HR representative.; No HR policy covers this request
