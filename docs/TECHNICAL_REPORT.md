@@ -174,18 +174,64 @@ EC2 instance was then verified end to end through the app (`5_` and `6_` screens
 
 ## 8. Screenshots
 
-AWS deployment (`docs/screenshots/aws/`):
+### AWS deployment
 
-| File | Shows |
-|---|---|
-| `1_ec2_instance_running.png` | EC2 instance `hcloudpolicydesk-ollama`, t3.large, running (us-east-1) |
-| `2_ec2_user_data_setup.png` | User data that installs Ollama and pulls both models at launch (`infra/ec2_user_data.sh`) |
-| `3_security_group_rules_my_ip_only.png` | Inbound rules: SSH 22 and Ollama 11434 from the developer's /32 address only |
-| `3b_security_group_before_fix_0.0.0.0.png` | The same group before the fix (11434 open to 0.0.0.0/0), see section 7 |
-| `4_ollama_running_on_ec2.png` | Ollama API answering on the instance's public IP, port 11434 |
-| `5_app_connected_to_ec2.png` | The app's sidebar connected to Ollama on EC2, both models ready, 23 policy chunks |
-| `6_successful_model_call_via_ec2.png` | A request answered through EC2: Supervisor routes to the HR agent, answer cites the policy |
-| `7_s3_bucket_policies_uploaded.png` | The policy PDFs uploaded to the private S3 bucket |
-| `8_evaluation_llama3.2_1b.png` | Evaluation on the real model after the quality check: 100% on all four metrics |
+![Figure 1. EC2 instance `hcloudpolicydesk-ollama` (t3.large, us-east-1) in the Running state.](screenshots/aws/1_ec2_instance_running.png)
 
-Application (offline backend, `docs/screenshots/`): `1_hr.png` … `5_escalation.png`, the five demo scenarios.
+*Figure 1. EC2 instance `hcloudpolicydesk-ollama` (t3.large, us-east-1) in the Running state.*
+
+![Figure 2. User data at launch: installs Ollama, opens it on port 11434 and pulls both models (`infra/ec2_user_data.sh`).](screenshots/aws/2_ec2_user_data_setup.png)
+
+*Figure 2. User data at launch: installs Ollama, opens it on port 11434 and pulls both models (`infra/ec2_user_data.sh`).*
+
+![Figure 3. Security group inbound rules: SSH (22) and Ollama (11434) allowed only from the developer's /32 address.](screenshots/aws/3_security_group_rules_my_ip_only.png)
+
+*Figure 3. Security group inbound rules: SSH (22) and Ollama (11434) allowed only from the developer's /32 address.*
+
+![Figure 4. The same security group before the fix: port 11434 was open to 0.0.0.0/0 (see section 7).](screenshots/aws/3b_security_group_before_fix_0.0.0.0.png)
+
+*Figure 4. The same security group before the fix: port 11434 was open to 0.0.0.0/0 (see section 7).*
+
+![Figure 5. The Ollama API answering on the instance's public IP, port 11434.](screenshots/aws/4_ollama_running_on_ec2.png)
+
+*Figure 5. The Ollama API answering on the instance's public IP, port 11434.*
+
+![Figure 6. The Streamlit app connected to Ollama on EC2: both models ready, 23 policy chunks indexed.](screenshots/aws/5_app_connected_to_ec2.png)
+
+*Figure 6. The Streamlit app connected to Ollama on EC2: both models ready, 23 policy chunks indexed.*
+
+![Figure 7. A successful model call through EC2: the Supervisor routes to the HR agent, and the answer cites the HR policy.](screenshots/aws/6_successful_model_call_via_ec2.png)
+
+*Figure 7. A successful model call through EC2: the Supervisor routes to the HR agent, and the answer cites the HR policy.*
+
+![Figure 8. The policy PDFs uploaded to the private S3 bucket `hcloud-policies-voke/Data/`.](screenshots/aws/7_s3_bucket_policies_uploaded.png)
+
+*Figure 8. The policy PDFs uploaded to the private S3 bucket `hcloud-policies-voke/Data/`.*
+
+![Figure 9. Evaluation on the real model after the quality check: 100% routing, retrieval, answers and outcomes.](screenshots/aws/8_evaluation_llama3.2_1b.png)
+
+*Figure 9. Evaluation on the real model after the quality check: 100% routing, retrieval, answers and outcomes.*
+
+### The five demo scenarios
+
+Captured with the deterministic offline backend so that they are reproducible; the same flows run on llama3.2:1b through EC2 (Figure 7).
+
+![Figure 10. Scenario 1, HR policy question: routed to the HR agent, 15 days, with the policy source.](screenshots/1_hr.png)
+
+*Figure 10. Scenario 1, HR policy question: routed to the HR agent, 15 days, with the policy source.*
+
+![Figure 11. Scenario 2, expense claim: a follow-up question about nights and days, then a line-by-line check (hotel over the limit).](screenshots/2_expense.png)
+
+*Figure 11. Scenario 2, expense claim: a follow-up question about nights and days, then a line-by-line check (hotel over the limit).*
+
+![Figure 12. Scenario 3, IT troubleshooting: routed to the IT Support agent, steps taken from the IT guide.](screenshots/3_it.png)
+
+*Figure 12. Scenario 3, IT troubleshooting: routed to the IT Support agent, steps taken from the IT guide.*
+
+![Figure 13. Scenario 4, unclear request: the Supervisor asks for detail before choosing an agent, then routes to Finance.](screenshots/4_clarify.png)
+
+*Figure 13. Scenario 4, unclear request: the Supervisor asks for detail before choosing an agent, then routes to Finance.*
+
+![Figure 14. Scenario 5, request the policies cannot answer: passed to a person, with the reasons.](screenshots/5_escalation.png)
+
+*Figure 14. Scenario 5, request the policies cannot answer: passed to a person, with the reasons.*
