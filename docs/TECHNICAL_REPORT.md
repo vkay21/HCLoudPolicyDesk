@@ -78,7 +78,7 @@ all specialists → `consolidate`; `consolidate → clarify` when required detai
 
 ## 5. Evaluation
 
-Run with `hcloudpolicydesk eval --dataset test_set|holdout_set` or from the app's **Evaluation** tab. Metrics:
+Run with `hcloudpolicydesk eval --dataset test_set|holdout_set`, or in the app: switch on **Show technical details** and click **📊 Run evaluation**. Metrics:
 
 * **Routing accuracy**: the Supervisor's first routing decision vs the expected department
   (`unclear` for the vague request).
@@ -110,10 +110,12 @@ described below, then again after adding it:
 | Dataset | Routing | Retrieval has answer | Answer correct | Correct outcome | Median latency | p95 latency |
 |---|---|---|---|---|---|---|
 | Test set, llama3.2:1b (before quality check) | 100% | 100% | 33.3% | 100% | 1.9 s | 5.0 s |
-| Test set, llama3.2:1b (after quality check) | 100% | 100% | **100%** | 100% | 2.3 s | see results file |
+| Test set, llama3.2:1b (after quality check) | 100% | 100% | **100%** | 100% | 2.3 s | n/a |
 
-Full per-request table: `data/eval/results/test_set_ollama.md`; raw scenario output:
-`docs/evidence/local_scenarios.txt`.
+Both runs used Ollama on the development Mac. Per-request table for the first run:
+`data/eval/results/test_set_ollama.md`; raw scenario output: `docs/evidence/local_scenarios.txt`. The second run
+is shown in `docs/screenshots/aws/8_evaluation_llama3.2_1b.png` (p95 was not recorded for it). The deployed
+EC2 instance was then verified end to end through the app (`5_` and `6_` screenshots).
 
 **What the real model taught us**
 
@@ -163,7 +165,7 @@ Full per-request table: `data/eval/results/test_set_ollama.md`; raw scenario out
   it and it was changed to the developer's `/32` address. Lesson: always check the Source column after creating
   a security group, because the console's defaults are not safe for an unauthenticated service.
 * Deployed on AWS Academy (us-east-1): EC2 t3.large running Ubuntu 24.04 with Ollama, and the policy PDFs in a
-  private S3 bucket (`hcloud-policies-voke`, Block all public access on).
+  private S3 bucket (`s3://hcloud-policies-voke/Data/`, Block all public access on).
 * The S3 bucket is private, encrypted (SSE-S3), versioned, with public access blocked. EBS is encrypted and
   IMDSv2 is enforced.
 * Data stays inside the AWS account. Requests and recommendations are written to an append-only JSONL audit log
@@ -172,7 +174,18 @@ Full per-request table: `data/eval/results/test_set_ollama.md`; raw scenario out
 
 ## 8. Screenshots
 
-AWS: EC2 instance, security group rules, and `infra/verify_ollama.sh` output (successful model call). Add these
-from your AWS console.
+AWS deployment (`docs/screenshots/aws/`):
 
-Application: `docs/screenshots/1_hr.png` … `5_escalation.png` (the five demo scenarios).
+| File | Shows |
+|---|---|
+| `1_ec2_instance_running.png` | EC2 instance `hcloudpolicydesk-ollama`, t3.large, running (us-east-1) |
+| `2_ec2_user_data_setup.png` | User data that installs Ollama and pulls both models at launch (`infra/ec2_user_data.sh`) |
+| `3_security_group_rules_my_ip_only.png` | Inbound rules: SSH 22 and Ollama 11434 from the developer's /32 address only |
+| `3b_security_group_before_fix_0.0.0.0.png` | The same group before the fix (11434 open to 0.0.0.0/0), see section 7 |
+| `4_ollama_running_on_ec2.png` | Ollama API answering on the instance's public IP, port 11434 |
+| `5_app_connected_to_ec2.png` | The app's sidebar connected to Ollama on EC2, both models ready, 23 policy chunks |
+| `6_successful_model_call_via_ec2.png` | A request answered through EC2: Supervisor routes to the HR agent, answer cites the policy |
+| `7_s3_bucket_policies_uploaded.png` | The policy PDFs uploaded to the private S3 bucket |
+| `8_evaluation_llama3.2_1b.png` | Evaluation on the real model after the quality check: 100% on all four metrics |
+
+Application (offline backend, `docs/screenshots/`): `1_hr.png` … `5_escalation.png`, the five demo scenarios.
