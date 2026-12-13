@@ -30,6 +30,7 @@ st.set_page_config(page_title="HCloudPolicyDesk", page_icon="🗂️", layout="c
 ASSISTANT_AVATAR = "🗂️"
 USER_AVATAR = "🙂"
 TEAM = {"HR": "HR team", "Finance": "Finance team", "IT Support": "IT Support team"}
+AGENT_NAME = {"HR": "HR agent", "Finance": "Finance agent", "IT Support": "IT Support agent"}
 STATUS_CHIP = {
     Status.PENDING_REVIEW.value: "✅ Ready for approval",
     Status.HUMAN_REVIEW.value: "👤 Passed to a person",
@@ -62,6 +63,7 @@ CSS = """
 .hc-hero p { opacity:.75; font-size:1.02rem; }
 .hc-chip { display:inline-block; font-size:.8rem; padding:.18rem .6rem; border-radius:999px;
            background:#EEF3FC; color:#1F5FD6; margin-top:.35rem; }
+.hc-route { display:inline-block; font-size:.82rem; opacity:.8; margin-bottom:.35rem; }
 .hc-chip.review { background:#FFF4E5; color:#9A5B00; }
 .stButton > button { border-radius:12px; text-align:left; justify-content:flex-start; padding:.85rem 1rem; }
 [data-testid="stChatMessage"] { border-radius:16px; }
@@ -137,7 +139,7 @@ def friendly_reply(o: Outcome) -> tuple[str, list[str]]:
         return (intro + " Here's what to try:" if intro else "Here's what to try:"), steps
     if not lines:
         return plain(r.get("recommendation", "")), []
-    return lines[0], []
+    return re.split(r"(?<=\.)\s+", lines[0])[0], []   # one sentence; the rest is under "Details"
 
 
 # ----------------------------------------------------------------------------- app plumbing
@@ -161,6 +163,8 @@ def run_with_progress(fn, *args) -> Outcome:
             if tech():
                 extra = f" → **{update['category']}**" if node == "supervisor" and update.get("category") else ""
                 box.write(f"✓ {NODE_LABELS.get(node, node)}{extra}")
+            elif node == "supervisor" and update.get("category") in AGENT_NAME:
+                box.update(label=f"Supervisor routed this to the {AGENT_NAME[update['category']]}…")
             elif node in FRIENDLY_STEPS:
                 box.update(label=FRIENDLY_STEPS[node] + "…")
         outcome = fn(*args, on_step=on_step)
@@ -178,7 +182,8 @@ def sidebar(desk: HCloudPolicyDesk) -> None:
     st.sidebar.toggle("Show technical details", key="tech_view")
     if tech():
         health = check_ollama(s)
-        st.sidebar.caption(f"Backend: **{health['backend']}** ({health['detail']})")
+        where = f" at `{health['url']}`" if health.get("url") else ""
+        st.sidebar.caption(f"Backend: **{health['backend']}**{where} ({health['detail']})")
         st.sidebar.caption(f"Generation model: `{s.generation_model if s.backend == 'ollama' else 'offline'}`")
         st.sidebar.caption(f"Embedding model: `{s.embedding_model if s.backend == 'ollama' else 'hashing'}`")
         st.sidebar.caption(f"Knowledge base: {desk.workflow.retriever.count()} policy chunks")
@@ -195,10 +200,18 @@ def sidebar(desk: HCloudPolicyDesk) -> None:
 # ----------------------------------------------------------------------------- rendering
 def render_answer(o: Outcome) -> None:
     if o.awaiting_clarification:
+        agent = AGENT_NAME.get(o.state.get("category"))
+        route = (f"🔀 Supervisor routed this to the <b>{agent}</b>" if agent
+                 else "🔀 Supervisor needs a bit more detail before choosing an agent")
+        st.markdown(f'<span class="hc-route">{route}</span>', unsafe_allow_html=True)
         st.markdown(o.question)
         return
 
     r = o.report or {}
+    agent = AGENT_NAME.get(o.state.get("category"))
+    if agent:
+        st.markdown(f'<span class="hc-route">🔀 Supervisor routed this to the <b>{agent}</b></span>',
+                    unsafe_allow_html=True)
     lead, points = friendly_reply(o)
     st.markdown(lead)
     if points:
@@ -214,17 +227,16 @@ def render_answer(o: Outcome) -> None:
             "Result": verdict[li["within_policy"]],
         } for li in items]), hide_index=True, width="stretch")
 
-    team = TEAM.get(o.state.get("category"), "Help desk")
     chip = STATUS_CHIP.get(o.status, o.status)
     if o.status == Status.PENDING_REVIEW.value and not items:
         chip = "✅ Answered from company policy"
     css = "hc-chip review" if o.status == Status.HUMAN_REVIEW.value else "hc-chip"
-    st.markdown(f'<span class="{css}">{team} · {chip}</span>', unsafe_allow_html=True)
+    st.markdown(f'<span class="{css}">{chip}</span>', unsafe_allow_html=True)
 
     refs = r.get("policy_references", [])
     with st.expander("Details and policy sources"):
         details = [ln.lstrip("- ").strip() for ln in plain(r.get("summary", "")).splitlines() if ln.strip()]
-        details = [d for d in details if d != lead and not d.lower().startswith("from ")
+        details = [d for d in details if d.strip() != lead.strip() and not d.lower().startswith("from ")
                    and d not in points and not any(d.lower().startswith(li["item"].lower()) for li in items)]
         if r.get("recommendation") and o.status != Status.HUMAN_REVIEW.value:
             st.markdown(f"**Recommendation for the approver:** {plain(r['recommendation'])}")

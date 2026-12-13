@@ -56,3 +56,22 @@ def test_retrieval_finds_right_section(retriever):
 
 def test_extract_numbers():
     assert extract_numbers("up to 1,000 dollars, 0.61 per km and $420") == [1000.0, 0.61, 420.0]
+
+
+def test_rebuild_does_not_break_other_handles(settings, retriever):
+    """A second app instance rebuilding the index must not crash this one."""
+    from hcloudpolicydesk.vectorstore import DepartmentRetriever, build_index, open_store
+    other = DepartmentRetriever(open_store(settings), settings)
+    n = other.count()
+    build_index(settings)                      # rebuild from "another window"
+    assert other.count() == n
+    assert other.retrieve("vacation days", "HR")
+
+
+def test_stale_handle_reconnects(settings, retriever):
+    """Even if the collection was dropped and recreated elsewhere, the retriever reconnects."""
+    from hcloudpolicydesk.vectorstore import DepartmentRetriever, build_index, open_store
+    stale = DepartmentRetriever(open_store(settings), settings)
+    open_store(settings).delete_collection()   # simulate an old version dropping the collection
+    build_index(settings)
+    assert stale.count() > 0 and stale.retrieve("printer offline", "IT Support")

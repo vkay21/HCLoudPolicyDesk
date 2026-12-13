@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 
+from chromadb.errors import NotFoundError
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
 
@@ -35,7 +36,11 @@ def build_index(settings: Settings | None = None, reset: bool = True) -> dict:
     settings = settings or get_settings()
     store = open_store(settings)
     if reset:
-        store.reset_collection()
+        # Empty the collection in place instead of dropping it: the collection keeps its ID, so other
+        # processes or cached handles (e.g. a second app window) stay valid.
+        existing = store.get(include=[])["ids"]
+        if existing:
+            store.delete(ids=existing)
     chunks = load_policy_chunks(settings)
     store.add_texts(
         texts=[c.text for c in chunks],
@@ -61,14 +66,28 @@ class DepartmentRetriever:
         self.store = store
         self.settings = settings
 
+    def _reopen(self) -> None:
+        log.warning("Vector store handle went stale (collection recreated elsewhere) - reopening")
+        self.store = open_store(self.settings)
+
     def count(self) -> int:
-        return self.store._collection.count()
+        try:
+            return self.store._collection.count()
+        except NotFoundError:
+            self._reopen()
+            return self.store._collection.count()
 
     def retrieve(self, query: str, department: str, k: int | None = None) -> list[SourceRef]:
         k = k or self.settings.top_k
-        hits: list[tuple[Document, float]] = self.store.similarity_search_with_relevance_scores(
-            query, k=k * 2, filter={"department": department}
-        )
+        try:
+            hits: list[tuple[Document, float]] = self.store.similarity_search_with_relevance_scores(
+                query, k=k * 2, filter={"department": department}
+            )
+        except NotFoundError:
+            self._reopen()
+            hits = self.store.similarity_search_with_relevance_scores(
+                query, k=k * 2, filter={"department": department}
+            )
         ranked = []
         for doc, vec_score in hits:
             lex = overlap_score(query, doc.page_content)

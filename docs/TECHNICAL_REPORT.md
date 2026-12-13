@@ -102,20 +102,40 @@ treating "sign off on" as an approval request). We fixed those with general rule
 case-specific ones. After that one round of fixes, the held-out set is no longer truly unseen. The next evaluation
 should use a fresh sample of real employee requests.
 
-### Results: Ollama, llama3.2:1b on EC2 t3.large (to be measured on the deployed stack)
+### Results: real model, llama3.2:1b + nomic-embed-text via Ollama (measured)
 
-Run `make eval` against the EC2 instance and paste the summaries from `data/eval/results/*_ollama.md` here.
+15-request test set, run twice on the real model: first with the code from *before* the answer quality check
+described below, then again after adding it:
 
 | Dataset | Routing | Retrieval has answer | Answer correct | Correct outcome | Median latency | p95 latency |
 |---|---|---|---|---|---|---|
-| Test set | | | | | | |
-| Held-out set | | | | | | |
+| Test set, llama3.2:1b (before quality check) | 100% | 100% | 33.3% | 100% | 1.9 s | 5.0 s |
+| Test set, llama3.2:1b (after quality check) | 100% | 100% | **100%** | 100% | 2.3 s | see results file |
 
-What to expect: routing and outcome handling are protected by the ensemble and escalation rules, and numbers
-are protected by the grounding guard, so these should stay close to the offline results. The LLM mainly
-changes the wording of answers, and the share of answers that fall back to the extractive form (visible in each
-report's breakdown). Latency will be dominated by CPU generation: one classification call plus one specialist
-call per request, and a second specialist call when the HR cross-check runs.
+Full per-request table: `data/eval/results/test_set_ollama.md`; raw scenario output:
+`docs/evidence/local_scenarios.txt`.
+
+**What the real model taught us**
+
+1. **Routing held at 100% because of the ensemble, not the model.** In two of the five demo scenarios
+   (the hotel claim and the server purchase) llama3.2:1b labelled a clear Finance request as "unclear". The
+   keyword router was confident and overrode it (`routing_rule: keywords confident; overrode LLM (unclear)`).
+   With the LLM alone, those requests would have been sent back to the employee for clarification.
+2. **Retrieval and the deterministic calculators were unaffected by the model.** The hotel claim still produced
+   the correct line-item verdict (210 per night against 200, director approval), because limits and
+   arithmetic never pass through the model.
+3. **The 1B model's free-text answers were the weak point.** Under structured-output (JSON) mode it often
+   returned a one-word answer such as "false" or "No", which says nothing and contains no numbers, so the
+   grounding guard had nothing to reject. This is why answer correctness was 33%.
+4. **Fix: an answer quality check.** Specialist answers are now rejected if they are shorter than six words
+   or share too little vocabulary with the retrieved policy text; the agent then falls back to the extractive
+   answer built from policy sentences, and the event is recorded in the report. For IT requests the guide's
+   official steps are always included after the model's summary, because procedures must be exact. Tests cover
+   both failure modes ("No" and an off-topic answer). On the offline backend, which uses the same fallback
+   path, answer correctness is 100%. The rerun on the real model confirms it: answer correctness rose from
+   33.3% to 100%, with routing, retrieval and outcomes unchanged at 100%.
+5. **Latency is acceptable for an internal help desk.** A median of about 2 seconds on a laptop CPU, with the
+   slowest requests (about 5–6 s) being Finance claims that run a supplementary retrieval and a longer prompt.
 
 ## 6. Limitations
 
@@ -130,12 +150,20 @@ call per request, and a second specialist call when the HR cross-check runs.
   fooled by a request that shares words with a policy but asks something else.
 * **Single process state**: `MemorySaver` keeps paused conversations in memory. A multi-user deployment
   should use a persistent checkpointer (e.g. SQLite or Postgres) and put authentication in front of the app.
+* **A 1B model writes weak free-text answers.** In our measurements it often returned a single word. The quality
+  check makes this safe (the employee gets the policy text instead), but it means the model adds little to the
+  wording of answers. A larger model (e.g. 3B or 8B) is the most direct improvement.
 * **CPU inference is slow**; a GPU instance (e.g. g5.xlarge) with a larger model would improve answer quality
   and latency.
 
 ## 7. Security
 
 * Port 11434 is restricted to the developer IP (Ollama has no authentication); SSH is restricted the same way.
+  During setup, the 11434 rule was briefly created with source `0.0.0.0/0`; a review of the inbound rules caught
+  it and it was changed to the developer's `/32` address. Lesson: always check the Source column after creating
+  a security group, because the console's defaults are not safe for an unauthenticated service.
+* Deployed on AWS Academy (us-east-1): EC2 t3.large running Ubuntu 24.04 with Ollama, and the policy PDFs in a
+  private S3 bucket (`hcloud-policies-voke`, Block all public access on).
 * The S3 bucket is private, encrypted (SSE-S3), versioned, with public access blocked. EBS is encrypted and
   IMDSv2 is enforced.
 * Data stays inside the AWS account. Requests and recommendations are written to an append-only JSONL audit log
